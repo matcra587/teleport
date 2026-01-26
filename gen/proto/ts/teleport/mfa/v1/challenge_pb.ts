@@ -57,6 +57,13 @@ export interface AuthenticateChallenge {
      * @generated from protobuf field: teleport.mfa.v1.SSOChallenge sso_challenge = 3;
      */
     ssoChallenge?: SSOChallenge;
+    /**
+     * Browser challenge allows a user to MFA in the browser,
+     * to get an MFA token that is returned to the client to be used for verification.
+     *
+     * @generated from protobuf field: teleport.mfa.v1.BrowserChallenge browser_challenge = 4;
+     */
+    browserChallenge?: BrowserChallenge;
 }
 /**
  * AuthenticateResponse is a response to AuthenticateChallenge using one of the MFA devices registered for a user.
@@ -90,6 +97,14 @@ export interface AuthenticateResponse {
          * @generated from protobuf field: teleport.mfa.v1.SSOChallengeResponse sso = 3;
          */
         sso: SSOChallengeResponse;
+    } | {
+        oneofKind: "browser";
+        /**
+         * Response to a browser challenge.
+         *
+         * @generated from protobuf field: teleport.mfa.v1.BrowserResponse browser = 4;
+         */
+        browser: BrowserResponse;
     } | {
         oneofKind: undefined;
     };
@@ -138,13 +153,58 @@ export interface SSOChallengeResponse {
      */
     token: string;
 }
+/**
+ * BrowserChallenge contains browser auth request details to perform a browser MFA check.
+ *
+ * @generated from protobuf message teleport.mfa.v1.BrowserChallenge
+ */
+export interface BrowserChallenge {
+    /**
+     * ID of a browser auth request.
+     *
+     * @generated from protobuf field: string request_id = 1;
+     */
+    requestId: string;
+    /**
+     * Redirect URL to initiate the browser MFA flow.
+     *
+     * @generated from protobuf field: string redirect_url = 2;
+     */
+    redirectUrl: string;
+    /**
+     * SSO device corresponding to the challenge.
+     *
+     * @generated from protobuf field: types.SSOMFADevice device = 3;
+     */
+    device?: SSOMFADevice;
+}
+/**
+ * BrowserResponse is a response to BrowserChallenge.
+ *
+ * @generated from protobuf message teleport.mfa.v1.BrowserResponse
+ */
+export interface BrowserResponse {
+    /**
+     * ID of a browser auth request.
+     *
+     * @generated from protobuf field: string request_id = 1;
+     */
+    requestId: string;
+    /**
+     * Secret token used to verify the user's browser MFA session.
+     *
+     * @generated from protobuf field: string token = 2;
+     */
+    token: string;
+}
 // @generated message type with reflection information, may provide speed optimized methods
 class AuthenticateChallenge$Type extends MessageType<AuthenticateChallenge> {
     constructor() {
         super("teleport.mfa.v1.AuthenticateChallenge", [
             { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "webauthn_challenge", kind: "message", T: () => CredentialAssertion },
-            { no: 3, name: "sso_challenge", kind: "message", T: () => SSOChallenge }
+            { no: 3, name: "sso_challenge", kind: "message", T: () => SSOChallenge },
+            { no: 4, name: "browser_challenge", kind: "message", T: () => BrowserChallenge }
         ]);
     }
     create(value?: PartialMessage<AuthenticateChallenge>): AuthenticateChallenge {
@@ -168,6 +228,9 @@ class AuthenticateChallenge$Type extends MessageType<AuthenticateChallenge> {
                 case /* teleport.mfa.v1.SSOChallenge sso_challenge */ 3:
                     message.ssoChallenge = SSOChallenge.internalBinaryRead(reader, reader.uint32(), options, message.ssoChallenge);
                     break;
+                case /* teleport.mfa.v1.BrowserChallenge browser_challenge */ 4:
+                    message.browserChallenge = BrowserChallenge.internalBinaryRead(reader, reader.uint32(), options, message.browserChallenge);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -189,6 +252,9 @@ class AuthenticateChallenge$Type extends MessageType<AuthenticateChallenge> {
         /* teleport.mfa.v1.SSOChallenge sso_challenge = 3; */
         if (message.ssoChallenge)
             SSOChallenge.internalBinaryWrite(message.ssoChallenge, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        /* teleport.mfa.v1.BrowserChallenge browser_challenge = 4; */
+        if (message.browserChallenge)
+            BrowserChallenge.internalBinaryWrite(message.browserChallenge, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -205,7 +271,8 @@ class AuthenticateResponse$Type extends MessageType<AuthenticateResponse> {
         super("teleport.mfa.v1.AuthenticateResponse", [
             { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "webauthn", kind: "message", oneof: "response", T: () => CredentialAssertionResponse },
-            { no: 3, name: "sso", kind: "message", oneof: "response", T: () => SSOChallengeResponse }
+            { no: 3, name: "sso", kind: "message", oneof: "response", T: () => SSOChallengeResponse },
+            { no: 4, name: "browser", kind: "message", oneof: "response", T: () => BrowserResponse }
         ]);
     }
     create(value?: PartialMessage<AuthenticateResponse>): AuthenticateResponse {
@@ -236,6 +303,12 @@ class AuthenticateResponse$Type extends MessageType<AuthenticateResponse> {
                         sso: SSOChallengeResponse.internalBinaryRead(reader, reader.uint32(), options, (message.response as any).sso)
                     };
                     break;
+                case /* teleport.mfa.v1.BrowserResponse browser */ 4:
+                    message.response = {
+                        oneofKind: "browser",
+                        browser: BrowserResponse.internalBinaryRead(reader, reader.uint32(), options, (message.response as any).browser)
+                    };
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -257,6 +330,9 @@ class AuthenticateResponse$Type extends MessageType<AuthenticateResponse> {
         /* teleport.mfa.v1.SSOChallengeResponse sso = 3; */
         if (message.response.oneofKind === "sso")
             SSOChallengeResponse.internalBinaryWrite(message.response.sso, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        /* teleport.mfa.v1.BrowserResponse browser = 4; */
+        if (message.response.oneofKind === "browser")
+            BrowserResponse.internalBinaryWrite(message.response.browser, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -384,3 +460,120 @@ class SSOChallengeResponse$Type extends MessageType<SSOChallengeResponse> {
  * @generated MessageType for protobuf message teleport.mfa.v1.SSOChallengeResponse
  */
 export const SSOChallengeResponse = new SSOChallengeResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class BrowserChallenge$Type extends MessageType<BrowserChallenge> {
+    constructor() {
+        super("teleport.mfa.v1.BrowserChallenge", [
+            { no: 1, name: "request_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "redirect_url", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "device", kind: "message", T: () => SSOMFADevice }
+        ]);
+    }
+    create(value?: PartialMessage<BrowserChallenge>): BrowserChallenge {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.requestId = "";
+        message.redirectUrl = "";
+        if (value !== undefined)
+            reflectionMergePartial<BrowserChallenge>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: BrowserChallenge): BrowserChallenge {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string request_id */ 1:
+                    message.requestId = reader.string();
+                    break;
+                case /* string redirect_url */ 2:
+                    message.redirectUrl = reader.string();
+                    break;
+                case /* types.SSOMFADevice device */ 3:
+                    message.device = SSOMFADevice.internalBinaryRead(reader, reader.uint32(), options, message.device);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: BrowserChallenge, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string request_id = 1; */
+        if (message.requestId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.requestId);
+        /* string redirect_url = 2; */
+        if (message.redirectUrl !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.redirectUrl);
+        /* types.SSOMFADevice device = 3; */
+        if (message.device)
+            SSOMFADevice.internalBinaryWrite(message.device, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message teleport.mfa.v1.BrowserChallenge
+ */
+export const BrowserChallenge = new BrowserChallenge$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class BrowserResponse$Type extends MessageType<BrowserResponse> {
+    constructor() {
+        super("teleport.mfa.v1.BrowserResponse", [
+            { no: 1, name: "request_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "token", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<BrowserResponse>): BrowserResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.requestId = "";
+        message.token = "";
+        if (value !== undefined)
+            reflectionMergePartial<BrowserResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: BrowserResponse): BrowserResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string request_id */ 1:
+                    message.requestId = reader.string();
+                    break;
+                case /* string token */ 2:
+                    message.token = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: BrowserResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string request_id = 1; */
+        if (message.requestId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.requestId);
+        /* string token = 2; */
+        if (message.token !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.token);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message teleport.mfa.v1.BrowserResponse
+ */
+export const BrowserResponse = new BrowserResponse$Type();

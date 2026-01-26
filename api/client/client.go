@@ -6105,3 +6105,25 @@ func (c *Client) CreateAppSessionWithJWT(ctx context.Context, req *appauthconfig
 	}
 	return res.GetSession(), nil
 }
+
+// ValidateBrowserMFAChallenge validates an MFA response during a browser-based
+// MFA authentication flow and returns the redirect URL to send the user back to after
+// successfully completing the authentication challenge.
+func (c *Client) ValidateBrowserMFAChallenge(ctx context.Context, requestID string, mfaResponse *proto.MFAAuthenticateResponse) (string, error) {
+	resp, err := c.grpc.ValidateBrowserMFAChallenge(ctx, &proto.ValidateBrowserMFAChallengeRequest{
+		RequestId:               requestID,
+		MfaAuthenticateResponse: mfaResponse,
+	})
+	if err != nil {
+		return "", trace.Wrap(err)
+	}
+	return resp.ClientRedirectUrl, nil
+}
+
+func (c *Client) GetMFASSOSessionChallengeExtension(ctx context.Context, req *proto.GetMFASSOSessionChallengeExtensionRequest) (*proto.GetMFASSOSessionChallengeExtensionResponse, error) {
+	resp, err := c.grpc.GetMFASSOSessionChallengeExtension(ctx, req)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	return resp, nil
+}

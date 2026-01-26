@@ -647,5 +647,8 @@ func makeAuthenticateChallenge(protoChal *proto.MFAAuthenticateChallenge, ssoCha
 		chal.SSOChallenge = client.SSOChallengeFromProto(protoChal.GetSSOChallenge())
 		chal.SSOChallenge.ChannelID = ssoChannelID
 	}
+	if protoChal.GetBrowserChallenge() != nil {
+		chal.BrowserChallenge = client.BrowserChallengeFromProto(protoChal.GetBrowserChallenge())
+	}
 	return chal
 }

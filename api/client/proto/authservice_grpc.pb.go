@@ -311,6 +311,8 @@ const (
 	AuthService_UpdateClusterMaintenanceConfig_FullMethodName      = "/proto.AuthService/UpdateClusterMaintenanceConfig"
 	AuthService_DeleteClusterMaintenanceConfig_FullMethodName      = "/proto.AuthService/DeleteClusterMaintenanceConfig"
 	AuthService_ValidateTrustedCluster_FullMethodName              = "/proto.AuthService/ValidateTrustedCluster"
+	AuthService_ValidateBrowserMFAChallenge_FullMethodName         = "/proto.AuthService/ValidateBrowserMFAChallenge"
+	AuthService_GetMFASSOSessionChallengeExtension_FullMethodName  = "/proto.AuthService/GetMFASSOSessionChallengeExtension"
 )
 
 // AuthServiceClient is the client API for AuthService service.
@@ -1074,6 +1076,10 @@ type AuthServiceClient interface {
 	// by the proxy on behalf of a cluster that wishes to join to this one as a
 	// leaf cluster.
 	ValidateTrustedCluster(ctx context.Context, in *ValidateTrustedClusterRequest, opts ...grpc.CallOption) (*ValidateTrustedClusterResponse, error)
+	// ValidateBrowserMFAChallenge validates browser MFA challenge responses
+	ValidateBrowserMFAChallenge(ctx context.Context, in *ValidateBrowserMFAChallengeRequest, opts ...grpc.CallOption) (*ValidateBrowserMFAChallengeResponse, error)
+	// GetMFASSOSessionChallengeExtension retrieves SSO MFA session challenge extension by request ID
+	GetMFASSOSessionChallengeExtension(ctx context.Context, in *GetMFASSOSessionChallengeExtensionRequest, opts ...grpc.CallOption) (*GetMFASSOSessionChallengeExtensionResponse, error)
 }
 
 type authServiceClient struct {
@@ -3997,6 +4003,26 @@ func (c *authServiceClient) ValidateTrustedCluster(ctx context.Context, in *Vali
 	return out, nil
 }
 
+func (c *authServiceClient) ValidateBrowserMFAChallenge(ctx context.Context, in *ValidateBrowserMFAChallengeRequest, opts ...grpc.CallOption) (*ValidateBrowserMFAChallengeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ValidateBrowserMFAChallengeResponse)
+	err := c.cc.Invoke(ctx, AuthService_ValidateBrowserMFAChallenge_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) GetMFASSOSessionChallengeExtension(ctx context.Context, in *GetMFASSOSessionChallengeExtensionRequest, opts ...grpc.CallOption) (*GetMFASSOSessionChallengeExtensionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMFASSOSessionChallengeExtensionResponse)
+	err := c.cc.Invoke(ctx, AuthService_GetMFASSOSessionChallengeExtension_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AuthServiceServer is the server API for AuthService service.
 // All implementations should embed UnimplementedAuthServiceServer
 // for forward compatibility.
@@ -4758,6 +4784,10 @@ type AuthServiceServer interface {
 	// by the proxy on behalf of a cluster that wishes to join to this one as a
 	// leaf cluster.
 	ValidateTrustedCluster(context.Context, *ValidateTrustedClusterRequest) (*ValidateTrustedClusterResponse, error)
+	// ValidateBrowserMFAChallenge validates browser MFA challenge responses
+	ValidateBrowserMFAChallenge(context.Context, *ValidateBrowserMFAChallengeRequest) (*ValidateBrowserMFAChallengeResponse, error)
+	// GetMFASSOSessionChallengeExtension retrieves SSO MFA session challenge extension by request ID
+	GetMFASSOSessionChallengeExtension(context.Context, *GetMFASSOSessionChallengeExtensionRequest) (*GetMFASSOSessionChallengeExtensionResponse, error)
 }
 
 // UnimplementedAuthServiceServer should be embedded to have
@@ -5591,6 +5621,12 @@ func (UnimplementedAuthServiceServer) DeleteClusterMaintenanceConfig(context.Con
 }
 func (UnimplementedAuthServiceServer) ValidateTrustedCluster(context.Context, *ValidateTrustedClusterRequest) (*ValidateTrustedClusterResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ValidateTrustedCluster not implemented")
+}
+func (UnimplementedAuthServiceServer) ValidateBrowserMFAChallenge(context.Context, *ValidateBrowserMFAChallengeRequest) (*ValidateBrowserMFAChallengeResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ValidateBrowserMFAChallenge not implemented")
+}
+func (UnimplementedAuthServiceServer) GetMFASSOSessionChallengeExtension(context.Context, *GetMFASSOSessionChallengeExtensionRequest) (*GetMFASSOSessionChallengeExtensionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetMFASSOSessionChallengeExtension not implemented")
 }
 func (UnimplementedAuthServiceServer) testEmbeddedByValue() {}
 
@@ -10408,6 +10444,42 @@ func _AuthService_ValidateTrustedCluster_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthService_ValidateBrowserMFAChallenge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ValidateBrowserMFAChallengeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).ValidateBrowserMFAChallenge(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_ValidateBrowserMFAChallenge_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).ValidateBrowserMFAChallenge(ctx, req.(*ValidateBrowserMFAChallengeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_GetMFASSOSessionChallengeExtension_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMFASSOSessionChallengeExtensionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).GetMFASSOSessionChallengeExtension(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_GetMFASSOSessionChallengeExtension_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).GetMFASSOSessionChallengeExtension(ctx, req.(*GetMFASSOSessionChallengeExtensionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AuthService_ServiceDesc is the grpc.ServiceDesc for AuthService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -11442,6 +11514,14 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ValidateTrustedCluster",
 			Handler:    _AuthService_ValidateTrustedCluster_Handler,
+		},
+		{
+			MethodName: "ValidateBrowserMFAChallenge",
+			Handler:    _AuthService_ValidateBrowserMFAChallenge_Handler,
+		},
+		{
+			MethodName: "GetMFASSOSessionChallengeExtension",
+			Handler:    _AuthService_GetMFASSOSessionChallengeExtension_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

@@ -44,7 +44,7 @@ type AuthServer interface {
 	BeginSSOMFAChallenge(
 		ctx context.Context,
 		params mfatypes.BeginSSOMFAChallengeParams,
-	) (*proto.SSOChallenge, error)
+	) (*proto.SSOChallenge, *proto.BrowserChallenge, error)
 
 	VerifySSOMFASession(
 		ctx context.Context,
@@ -255,7 +255,7 @@ func (s *Service) CreateSessionChallenge(
 	// If SSO is enabled, the user has an SSO device and the client provided a redirect URL and proxy address, create an
 	// SSO challenge.
 	if enableSSO && supportedMFADevices.SSO != nil && req.SsoClientRedirectUrl != "" && req.ProxyAddressForSso != "" {
-		ssoChallenge, err := s.authServer.BeginSSOMFAChallenge(
+		ssoChallenge, browserChallenge, err := s.authServer.BeginSSOMFAChallenge(
 			ctx,
 			mfatypes.BeginSSOMFAChallengeParams{
 				User:                 username,
@@ -276,6 +276,15 @@ func (s *Service) CreateSessionChallenge(
 			Device:      supportedMFADevices.SSO.GetSso(),
 			RequestId:   ssoChallenge.RequestId,
 			RedirectUrl: ssoChallenge.RedirectUrl,
+		}
+
+		// Only include browser challenge if browser MFA is enabled
+		if browserChallenge != nil {
+			challenge.MfaChallenge.BrowserChallenge = &mfav1.BrowserChallenge{
+				Device:      supportedMFADevices.SSO.GetSso(),
+				RequestId:   browserChallenge.RequestId,
+				RedirectUrl: browserChallenge.RedirectUrl,
+			}
 		}
 	}
 

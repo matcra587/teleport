@@ -21,12 +21,14 @@ package auth
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"iter"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	goslices "slices"
 	"strconv"
@@ -132,6 +134,7 @@ import (
 	"github.com/gravitational/teleport/lib/auth/users/usersv1"
 	"github.com/gravitational/teleport/lib/auth/usertasks/usertasksv1"
 	"github.com/gravitational/teleport/lib/auth/vnetconfig/vnetconfigv1"
+	wantypes "github.com/gravitational/teleport/lib/auth/webauthntypes"
 	"github.com/gravitational/teleport/lib/authz"
 	"github.com/gravitational/teleport/lib/backend"
 	"github.com/gravitational/teleport/lib/decision/decisionv1"
@@ -144,6 +147,7 @@ import (
 	"github.com/gravitational/teleport/lib/join/legacyjoin"
 	"github.com/gravitational/teleport/lib/modules"
 	"github.com/gravitational/teleport/lib/observability/metrics"
+	"github.com/gravitational/teleport/lib/secret"
 	"github.com/gravitational/teleport/lib/services"
 	"github.com/gravitational/teleport/lib/services/local"
 	"github.com/gravitational/teleport/lib/services/local/generic"
@@ -6754,4 +6758,98 @@ func (g *GRPCServer) ValidateTrustedCluster(
 	}
 
 	return protoResp, nil
+}
+
+func (g *GRPCServer) ValidateBrowserMFAChallenge(ctx context.Context, req *authpb.ValidateBrowserMFAChallengeRequest) (*authpb.ValidateBrowserMFAChallengeResponse, error) {
+	auth, err := g.authenticate(ctx)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+
+	if !authz.HasBuiltinRole(auth.context, string(types.RoleProxy)) {
+		return nil, trace.AccessDenied("this request can only be executed by a proxy")
+	}
+
+	mfaSession, err := auth.authServer.GetSSOMFASession(ctx, req.RequestId)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+
+	u, err := url.Parse(mfaSession.ClientRedirectURL)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+
+	consoleResponse := authclient.SSHLoginResponse{
+		BrowserMFAWebauthnResponse: wantypes.CredentialAssertionResponseFromProto(req.MfaAuthenticateResponse.GetWebauthn()),
+	}
+	out, err := json.Marshal(consoleResponse)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+
+	// Extract secret out of the request.
+	secretKey := u.Query().Get("secret_key")
+	if secretKey == "" {
+		return nil, trace.BadParameter("missing secret_key")
+	}
+
+	var ciphertext []byte
+
+	// AES-GCM based symmetric cipher.
+	key, err := secret.ParseKey([]byte(secretKey))
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	ciphertext, err = key.Seal(out)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+
+	// Place ciphertext into the redirect URL.
+	u.RawQuery = url.Values{"response": {string(ciphertext)}}.Encode()
+
+	return &authpb.ValidateBrowserMFAChallengeResponse{
+		ClientRedirectUrl: u.String(),
+	}, nil
+}
+
+func (g *GRPCServer) GetMFASSOSessionChallengeExtension(ctx context.Context, req *authpb.GetMFASSOSessionChallengeExtensionRequest) (*authpb.GetMFASSOSessionChallengeExtensionResponse, error) {
+	auth, err := g.authenticate(ctx)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+
+	if !authz.HasBuiltinRole(auth.context, string(types.RoleProxy)) {
+		return nil, trace.AccessDenied("this request can only be executed by a proxy")
+	}
+
+	sessionData, err := auth.authServer.GetSSOMFASessionData(ctx, req.SessionId)
+	if err != nil {
+		g.logger.ErrorContext(ctx, "unable to find session data", "session id", req.SessionId, "err", err)
+		return nil, trace.NotFound("session data not found")
+	}
+
+	// Validate that the authenticated user is requesting their own session data.
+	if sessionData.Username != req.Username {
+		g.logger.WarnContext(ctx, "username mismatch in SSO MFA session request",
+			"session_username", sessionData.Username,
+			"requested_username", req.Username,
+			"session_id", req.SessionId)
+		return nil, trace.NotFound("session data not found")
+	}
+
+	// Convert ChallengeExtensions from mfatypes to proto
+	var challengeExtensions *mfav1pb.ChallengeExtensions
+	if sessionData.ChallengeExtensions != nil {
+		challengeExtensions = &mfav1pb.ChallengeExtensions{
+			Scope:                       sessionData.ChallengeExtensions.Scope,
+			AllowReuse:                  sessionData.ChallengeExtensions.AllowReuse,
+			UserVerificationRequirement: sessionData.ChallengeExtensions.UserVerificationRequirement,
+		}
+	}
+
+	return &authpb.GetMFASSOSessionChallengeExtensionResponse{
+		ChallengeExtensions: challengeExtensions,
+	}, nil
 }

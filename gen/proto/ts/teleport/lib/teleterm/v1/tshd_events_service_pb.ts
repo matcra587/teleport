@@ -290,6 +290,10 @@ export interface PromptMFARequest {
      * @generated from protobuf field: bool per_session_mfa = 7;
      */
     perSessionMfa: boolean;
+    /**
+     * @generated from protobuf field: teleport.lib.teleterm.v1.BrowserChallenge browser = 8;
+     */
+    browser?: BrowserChallenge;
 }
 /**
  * SSOChallenge contains SSO challenge details.
@@ -311,6 +315,17 @@ export interface SSOChallenge {
     displayName: string;
     /**
      * @generated from protobuf field: string redirect_url = 4;
+     */
+    redirectUrl: string;
+}
+/**
+ * BrowserChallenge contains browser challenge details.
+ *
+ * @generated from protobuf message teleport.lib.teleterm.v1.BrowserChallenge
+ */
+export interface BrowserChallenge {
+    /**
+     * @generated from protobuf field: string redirect_url = 1;
      */
     redirectUrl: string;
 }
@@ -1127,7 +1142,8 @@ class PromptMFARequest$Type extends MessageType<PromptMFARequest> {
             { no: 4, name: "webauthn", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 5, name: "cluster_uri", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 6, name: "sso", kind: "message", T: () => SSOChallenge },
-            { no: 7, name: "per_session_mfa", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 7, name: "per_session_mfa", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 8, name: "browser", kind: "message", T: () => BrowserChallenge }
         ]);
     }
     create(value?: PartialMessage<PromptMFARequest>): PromptMFARequest {
@@ -1164,6 +1180,9 @@ class PromptMFARequest$Type extends MessageType<PromptMFARequest> {
                 case /* bool per_session_mfa */ 7:
                     message.perSessionMfa = reader.bool();
                     break;
+                case /* teleport.lib.teleterm.v1.BrowserChallenge browser */ 8:
+                    message.browser = BrowserChallenge.internalBinaryRead(reader, reader.uint32(), options, message.browser);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -1194,6 +1213,9 @@ class PromptMFARequest$Type extends MessageType<PromptMFARequest> {
         /* bool per_session_mfa = 7; */
         if (message.perSessionMfa !== false)
             writer.tag(7, WireType.Varint).bool(message.perSessionMfa);
+        /* teleport.lib.teleterm.v1.BrowserChallenge browser = 8; */
+        if (message.browser)
+            BrowserChallenge.internalBinaryWrite(message.browser, writer.tag(8, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1275,6 +1297,53 @@ class SSOChallenge$Type extends MessageType<SSOChallenge> {
  * @generated MessageType for protobuf message teleport.lib.teleterm.v1.SSOChallenge
  */
 export const SSOChallenge = new SSOChallenge$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class BrowserChallenge$Type extends MessageType<BrowserChallenge> {
+    constructor() {
+        super("teleport.lib.teleterm.v1.BrowserChallenge", [
+            { no: 1, name: "redirect_url", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<BrowserChallenge>): BrowserChallenge {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.redirectUrl = "";
+        if (value !== undefined)
+            reflectionMergePartial<BrowserChallenge>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: BrowserChallenge): BrowserChallenge {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string redirect_url */ 1:
+                    message.redirectUrl = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: BrowserChallenge, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string redirect_url = 1; */
+        if (message.redirectUrl !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.redirectUrl);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message teleport.lib.teleterm.v1.BrowserChallenge
+ */
+export const BrowserChallenge = new BrowserChallenge$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class PromptMFAResponse$Type extends MessageType<PromptMFAResponse> {
     constructor() {

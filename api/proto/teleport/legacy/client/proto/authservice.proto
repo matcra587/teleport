@@ -1308,6 +1308,8 @@ message MFAAuthenticateChallenge {
   // IdP redirect URL to perform an MFA check in the IdP and obtain an MFA token.
   // This token paired with the request id can then be used as MFA verification.
   SSOChallenge SSOChallenge = 5;
+  // Browser Challenge is MFA challenge that the user solves in the browser.
+  BrowserChallenge BrowserChallenge = 6;
 }
 
 // MFAAuthenticateResponse is a response to MFAAuthenticateChallenge using one
@@ -1318,6 +1320,7 @@ message MFAAuthenticateResponse {
     TOTPResponse TOTP = 2;
     webauthn.CredentialAssertionResponse Webauthn = 3;
     SSOResponse SSO = 4;
+    BrowserResponse Browser = 5;
   }
 }
 
@@ -1350,6 +1353,22 @@ message SSOResponse {
   string request_id = 1;
   // Token is a secret token used to verify the user's SSO MFA session.
   string token = 2;
+}
+
+// BrowserChallenge contains browser auth request details to perform a browser MFA check.
+message BrowserChallenge {
+  // RequestId is the ID of a browser auth request.
+  string request_id = 1;
+  // RedirectUrl is a redirect URL to initiate the browser MFA flow.
+  string redirect_url = 2;
+}
+
+// BrowserResponse is a response to BrowserChallenge.
+message BrowserResponse {
+  // RequestId is the ID of a browser auth request.
+  string request_id = 1;
+  // WebauthnResponse is the WebAuthn credential assertion response from the browser MFA flow.
+  webauthn.CredentialAssertionResponse webauthn_response = 2;
 }
 
 // MFARegisterChallenge is a challenge for registering a new MFA device.
@@ -2087,6 +2106,8 @@ message CreateAuthenticateChallengeRequest {
   // When using SSO MFA, this address is required to determine which URL to redirect the
   // user to when there are multiple options.
   string ProxyAddress = 8 [(gogoproto.jsontag) = "proxy_address,omitempty"];
+  // BrowserMFAClientRedirectURL should be supplied if the client supports Browser MFA checks.
+  string BrowserMFAClientRedirectURL = 9 [(gogoproto.jsontag) = "browser_mfa_client_redirect_url,omitempty"];
 }
 
 // CreatePrivilegeTokenRequest defines a request to obtain a privilege token.
@@ -2967,6 +2988,31 @@ message ListSnowflakeSessionsResponse {
   // Token to retrieve the next page of results, or empty if there are no
   // more results in the list.
   string next_page_token = 2;
+}
+
+// ValidateBrowserMFAChallengeRequest is used to validate an MFA response
+// during a browser-based MFA authentication flow.
+message ValidateBrowserMFAChallengeRequest {
+  string request_id = 1 [(gogoproto.jsontag) = "request_id,omitempty"];
+  MFAAuthenticateResponse mfa_authenticate_response = 2 [(gogoproto.jsontag) = "mfa_authenticate_response,omitempty"];
+}
+
+// ValidateBrowserMFAChallengeResponse contains the redirect URL to send
+// the user back to after successfully completing browser-based MFA authentication.
+message ValidateBrowserMFAChallengeResponse {
+  string client_redirect_url = 1 [(gogoproto.jsontag) = "client_redirect_url,omitempty"];
+}
+
+// GetMFASSOSessionChallengeExtensionRequest is used to retrieve SSO MFA session data.
+message GetMFASSOSessionChallengeExtensionRequest {
+  string session_id = 1 [(gogoproto.jsontag) = "session_id,omitempty"];
+  string username = 2 [(gogoproto.jsontag) = "username,omitempty"];
+}
+
+// GetMFASSOSessionChallengeExtensionResponse contains the SSO MFA session data.
+// Only non-sensitive fields are returned for security.
+message GetMFASSOSessionChallengeExtensionResponse {
+  teleport.mfa.v1.ChallengeExtensions challenge_extensions = 1 [(gogoproto.jsontag) = "challenge_extensions,omitempty"];
 }
 
 // AuthService is authentication/authorization service implementation
@@ -3871,4 +3917,10 @@ service AuthService {
   // by the proxy on behalf of a cluster that wishes to join to this one as a
   // leaf cluster.
   rpc ValidateTrustedCluster(ValidateTrustedClusterRequest) returns (ValidateTrustedClusterResponse);
+
+  // ValidateBrowserMFAChallenge validates browser MFA challenge responses
+  rpc ValidateBrowserMFAChallenge(ValidateBrowserMFAChallengeRequest) returns (ValidateBrowserMFAChallengeResponse);
+
+  // GetMFASSOSessionChallengeExtension retrieves SSO MFA session challenge extension by request ID
+  rpc GetMFASSOSessionChallengeExtension(GetMFASSOSessionChallengeExtensionRequest) returns (GetMFASSOSessionChallengeExtensionResponse);
 }
