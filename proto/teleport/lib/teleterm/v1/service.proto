@@ -24,6 +24,7 @@ import "google/protobuf/timestamp.proto";
 import "teleport/accesslist/v1/accesslist.proto";
 import "teleport/devicetrust/v1/device_confirmation_token.proto";
 import "teleport/devicetrust/v1/device_web_token.proto";
+import "teleport/legacy/types/access_requests.proto";
 import "teleport/lib/teleterm/v1/access_request.proto";
 import "teleport/lib/teleterm/v1/app.proto";
 import "teleport/lib/teleterm/v1/auth_settings.proto";
@@ -277,6 +278,8 @@ message CreateAccessRequestRequest {
   // request_ttl is the expiration time of the request (how long it will await
   // approval).
   google.protobuf.Timestamp request_ttl = 9;
+  reserved 10; // reserved for resource_access_ids
+  types.AccessRequestKind request_kind = 11;
 }
 
 message CreateAccessRequestResponse {

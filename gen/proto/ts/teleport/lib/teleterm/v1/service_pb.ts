@@ -48,6 +48,7 @@ import { Cluster } from "./cluster_pb";
 import { KubeServer } from "./kube_pb";
 import { KubeResource } from "./kube_pb";
 import { AccessList } from "../../../accesslist/v1/accesslist_pb";
+import { AccessRequestKind } from "../../../legacy/types/access_requests_pb";
 import { Timestamp } from "../../../../google/protobuf/timestamp_pb";
 import { ResourceID } from "./access_request_pb";
 import { AccessRequest } from "./access_request_pb";
@@ -223,6 +224,10 @@ export interface CreateAccessRequestRequest {
      * @generated from protobuf field: google.protobuf.Timestamp request_ttl = 9;
      */
     requestTtl?: Timestamp;
+    /**
+     * @generated from protobuf field: types.AccessRequestKind request_kind = 11;
+     */
+    requestKind: AccessRequestKind;
 }
 /**
  * @generated from protobuf message teleport.lib.teleterm.v1.CreateAccessRequestResponse
@@ -1956,7 +1961,8 @@ class CreateAccessRequestRequest$Type extends MessageType<CreateAccessRequestReq
             { no: 6, name: "assume_start_time", kind: "message", T: () => Timestamp },
             { no: 7, name: "dry_run", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 8, name: "max_duration", kind: "message", T: () => Timestamp },
-            { no: 9, name: "request_ttl", kind: "message", T: () => Timestamp }
+            { no: 9, name: "request_ttl", kind: "message", T: () => Timestamp },
+            { no: 11, name: "request_kind", kind: "enum", T: () => ["types.AccessRequestKind", AccessRequestKind] }
         ]);
     }
     create(value?: PartialMessage<CreateAccessRequestRequest>): CreateAccessRequestRequest {
@@ -1967,6 +1973,7 @@ class CreateAccessRequestRequest$Type extends MessageType<CreateAccessRequestReq
         message.suggestedReviewers = [];
         message.resourceIds = [];
         message.dryRun = false;
+        message.requestKind = 0;
         if (value !== undefined)
             reflectionMergePartial<CreateAccessRequestRequest>(this, message, value);
         return message;
@@ -2002,6 +2009,9 @@ class CreateAccessRequestRequest$Type extends MessageType<CreateAccessRequestReq
                     break;
                 case /* google.protobuf.Timestamp request_ttl */ 9:
                     message.requestTtl = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.requestTtl);
+                    break;
+                case /* types.AccessRequestKind request_kind */ 11:
+                    message.requestKind = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2042,6 +2052,9 @@ class CreateAccessRequestRequest$Type extends MessageType<CreateAccessRequestReq
         /* google.protobuf.Timestamp request_ttl = 9; */
         if (message.requestTtl)
             Timestamp.internalBinaryWrite(message.requestTtl, writer.tag(9, WireType.LengthDelimited).fork(), options).join();
+        /* types.AccessRequestKind request_kind = 11; */
+        if (message.requestKind !== 0)
+            writer.tag(11, WireType.Varint).int32(message.requestKind);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
