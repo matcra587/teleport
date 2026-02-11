@@ -48,6 +48,7 @@ import (
 	"github.com/gravitational/teleport/lib/cloud/awsconfig"
 	"github.com/gravitational/teleport/lib/defaults"
 	"github.com/gravitational/teleport/lib/httplib"
+	"github.com/gravitational/teleport/lib/limiter"
 	"github.com/gravitational/teleport/lib/services"
 	"github.com/gravitational/teleport/lib/srv"
 	appaws "github.com/gravitational/teleport/lib/srv/app/aws"
@@ -114,6 +115,9 @@ type ConnectionsHandlerConfig struct {
 
 	// Logger is the slog.Logger.
 	Logger *slog.Logger
+
+	// LimiterConfig is the configuration for connection and rate limits.
+	LimiterConfig limiter.Config
 
 	// MCPDemoServer enables the "Teleport Demo" MCP server.
 	MCPDemoServer bool
@@ -269,7 +273,10 @@ func NewConnectionsHandler(closeContext context.Context, cfg *ConnectionsHandler
 	}
 
 	// Create and configure HTTP server with authorizing middleware.
-	c.httpServer = c.newHTTPServer(clustername.GetClusterName())
+	c.httpServer, err = c.newHTTPServer(clustername.GetClusterName())
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
 
 	// TCP server will handle TCP applications.
 	tcpServer, err := c.newTCPServer()
@@ -689,7 +696,7 @@ func (c *ConnectionsHandler) handleTCPApp(ctx context.Context, conn net.Conn, id
 
 // newHTTPServer creates an *http.Server that can authorize and forward
 // requests to a target application.
-func (c *ConnectionsHandler) newHTTPServer(clusterName string) *http.Server {
+func (c *ConnectionsHandler) newHTTPServer(clusterName string) (*http.Server, error) {
 	// Reuse the auth.Middleware to authorize requests but only accept
 	// certificates that were specifically generated for applications.
 
@@ -699,17 +706,24 @@ func (c *ConnectionsHandler) newHTTPServer(clusterName string) *http.Server {
 		Handler:       c,
 	}
 
+	// Create limiter for connection and rate limiting.
+	lim, err := limiter.NewLimiter(c.cfg.LimiterConfig)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	lim.WrapHandle(c.authMiddleware)
+
 	return &http.Server{
 		// Note: read/write timeouts *should not* be set here because it will
 		// break application access.
-		Handler:           httplib.MakeTracingHandler(c.authMiddleware, c.cfg.ServiceComponent),
+		Handler:           httplib.MakeTracingHandler(lim, c.cfg.ServiceComponent),
 		ReadHeaderTimeout: defaults.ReadHeadersTimeout,
 		IdleTimeout:       apidefaults.DefaultIdleTimeout,
 		ErrorLog:          log.Default(),
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return context.WithValue(ctx, connContextKey, c)
 		},
-	}
+	}, nil
 }
 
 // ServeHTTP will forward the *http.Request to the target application.
