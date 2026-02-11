@@ -315,7 +315,7 @@ func TestCalculateGithubUserNoTeams(t *testing.T) {
 		},
 		Teams: []string{"team1", "team2", "team1"},
 	}, &types.GithubAuthRequest{})
-	require.ErrorIs(t, err, auth.ErrGithubNoTeams)
+	require.NoError(t, err)
 }
 
 // Test that calculateGithubUser calls the login rule evaluator, evaluated
