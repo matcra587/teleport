@@ -668,8 +668,7 @@ func (a *Server) makeGithubAuthResponse(
 	req *types.GithubAuthRequest,
 	userState services.UserState,
 	githubUser *GithubUserResponse,
-	sessionTTL time.Duration,
-) (*authclient.GithubAuthResponse, error) {
+	sessionTTL time.Duration) (*authclient.GithubAuthResponse, error) {
 	auth := authclient.GithubAuthResponse{
 		Req:      GithubAuthRequestFromProto(req),
 		Identity: githubUser.makeExternalIdentity(req.ConnectorID),
