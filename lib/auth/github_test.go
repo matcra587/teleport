@@ -632,7 +632,7 @@ func TestGithubUserRoleMappingCombinations(t *testing.T) {
 		},
 	})
 
-	ctx := context.Background()
+	ctx := t.Context()
 	tt := setupGithubContext(ctx, t)
 
 	accessRole, err := types.NewRole("access", types.RoleSpecV6{})
@@ -657,7 +657,7 @@ func TestGithubUserRoleMappingCombinations(t *testing.T) {
 		assertion func(t *testing.T, userState services.UserState, err error)
 	}{
 		{
-			testName: "SSO role mapping and user role mapping",
+			testName: "SSO role mapping and access list role mapping",
 			claims: &types.GithubClaims{
 				Username:            "testuser1",
 				OrganizationToTeams: map[string][]string{"org1": {"teamx"}},
@@ -699,7 +699,7 @@ func TestGithubUserRoleMappingCombinations(t *testing.T) {
 			},
 		},
 		{
-			testName: "SSO role mapping and no user role mapping",
+			testName: "SSO role mapping and no access list role mapping",
 			claims: &types.GithubClaims{
 				Username:            "testuser2",
 				OrganizationToTeams: map[string][]string{"org1": {"teamx"}},
@@ -711,7 +711,7 @@ func TestGithubUserRoleMappingCombinations(t *testing.T) {
 			},
 		},
 		{
-			testName: "no SSO role mapping and user role mapping",
+			testName: "no SSO role mapping and access list role mapping",
 			claims: &types.GithubClaims{
 				Username:            "testuser3",
 				OrganizationToTeams: map[string][]string{"org1": {"other-team"}},
@@ -753,7 +753,7 @@ func TestGithubUserRoleMappingCombinations(t *testing.T) {
 			},
 		},
 		{
-			testName: "no SSO role mapping and no user role mapping",
+			testName: "no SSO role mapping and no access list role mapping",
 			claims: &types.GithubClaims{
 				Username:            "testuser4",
 				OrganizationToTeams: map[string][]string{"org1": {"other-team"}},
@@ -770,7 +770,13 @@ func TestGithubUserRoleMappingCombinations(t *testing.T) {
 		t.Run(test.testName, func(t *testing.T) {
 			diagCtx := &auth.SSODiagContext{}
 
-			params, err := tt.a.CalculateGithubUser(ctx, diagCtx, connector, test.claims, &types.GithubAuthRequest{})
+			params, err := tt.a.CalculateGithubUser(
+				ctx,
+				diagCtx,
+				connector,
+				test.claims,
+				&types.GithubAuthRequest{},
+			)
 			require.NoError(t, err)
 
 			user, err := tt.a.CreateGithubUser(ctx, params, false)
@@ -817,10 +823,8 @@ func TestGithubUserNoRoles(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = auth.UpsertGithubConnector(ctx, srv.Auth(), connector)
-	require.NoError(t, err)
-
-	srv.Auth().GithubUserAndTeamsOverride = func() (*auth.GithubUserResponse, []auth.GithubTeamResponse, error) {
+	a := srv.Auth()
+	a.GithubUserAndTeamsOverride = func() (*auth.GithubUserResponse, []auth.GithubTeamResponse, error) {
 		return &auth.GithubUserResponse{
 				Login: "testuser1",
 			}, []auth.GithubTeamResponse{{
@@ -830,7 +834,10 @@ func TestGithubUserNoRoles(t *testing.T) {
 			}}, nil
 	}
 
-	_, err = authtest.CreateRole(ctx, srv.Auth(), "access", types.RoleSpecV6{})
+	_, err = auth.UpsertGithubConnector(ctx, a, connector)
+	require.NoError(t, err)
+
+	_, err = authtest.CreateRole(ctx, a, "access", types.RoleSpecV6{})
 	require.NoError(t, err)
 
 	proxyClient, err := srv.NewClient(authtest.TestBuiltin(types.RoleProxy))
@@ -879,10 +886,8 @@ func TestGithubUserACLRoles(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = auth.UpsertGithubConnector(ctx, srv.Auth(), connector)
-	require.NoError(t, err)
-
-	srv.Auth().GithubUserAndTeamsOverride = func() (*auth.GithubUserResponse, []auth.GithubTeamResponse, error) {
+	a := srv.Auth()
+	a.GithubUserAndTeamsOverride = func() (*auth.GithubUserResponse, []auth.GithubTeamResponse, error) {
 		return &auth.GithubUserResponse{
 				Login: "testuser1",
 			}, []auth.GithubTeamResponse{{
@@ -892,7 +897,10 @@ func TestGithubUserACLRoles(t *testing.T) {
 			}}, nil
 	}
 
-	_, err = authtest.CreateRole(ctx, srv.Auth(), "access", types.RoleSpecV6{})
+	_, err = auth.UpsertGithubConnector(ctx, a, connector)
+	require.NoError(t, err)
+
+	_, err = authtest.CreateRole(ctx, a, "access", types.RoleSpecV6{})
 	require.NoError(t, err)
 
 	proxyClient, err := srv.NewClient(authtest.TestBuiltin(types.RoleProxy))
@@ -931,7 +939,7 @@ func TestGithubUserACLRoles(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	_, _, err = srv.Auth().UpsertAccessListWithMembers(ctx, acl, []*accesslist.AccessListMember{member})
+	_, _, err = a.UpsertAccessListWithMembers(ctx, acl, []*accesslist.AccessListMember{member})
 	require.NoError(t, err)
 
 	resp, err := proxyClient.ValidateGithubAuthCallback(ctx, url.Values{

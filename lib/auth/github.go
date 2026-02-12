@@ -51,7 +51,7 @@ import (
 )
 
 // ErrGithubNoRoles is returned when a user authenticated via GitHub has no roles assigned in Teleport.
-var ErrGithubNoRoles = trace.BadParameter("GitHub user has no assigned roles.")
+var ErrGithubNoRoles = trace.BadParameter("GitHub user has no Teleport-assigned roles.")
 
 // InvalidClientRedirectErrorMessage is a string added to SSO login errors
 // caused by an invalid client redirect URL; the presence of this string is
