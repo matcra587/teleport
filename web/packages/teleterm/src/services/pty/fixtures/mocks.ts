@@ -25,7 +25,7 @@ import {
 export class MockPtyProcess implements IPtyProcess {
   async start() {}
 
-  async write() {}
+  async write(data: string) {}
 
   async resize() {}
 
