@@ -265,8 +265,6 @@ func NewConnectionsHandler(closeContext context.Context, cfg *ConnectionsHandler
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
-	go c.expireSessions()
-
 	clustername, err := c.cfg.AccessPoint.GetClusterName(closeContext)
 	if err != nil {
 		return nil, trace.Wrap(err)
@@ -305,6 +303,8 @@ func NewConnectionsHandler(closeContext context.Context, cfg *ConnectionsHandler
 
 	// Figure out the port the proxy is running on.
 	c.proxyPort = c.getProxyPort(c.closeContext)
+
+	go c.expireSessions()
 
 	return c, nil
 }
