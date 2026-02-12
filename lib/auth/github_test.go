@@ -37,7 +37,10 @@ import (
 	"github.com/gravitational/teleport/api/constants"
 	"github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
+	"github.com/gravitational/teleport/api/types/accesslist"
 	apievents "github.com/gravitational/teleport/api/types/events"
+	"github.com/gravitational/teleport/api/types/header"
+	"github.com/gravitational/teleport/entitlements"
 	"github.com/gravitational/teleport/lib/auth"
 	"github.com/gravitational/teleport/lib/auth/authclient"
 	"github.com/gravitational/teleport/lib/auth/authtest"
@@ -615,6 +618,173 @@ func TestBuildAPIEndpoint(t *testing.T) {
 			got, err := auth.BuildAPIEndpoint(tt.input)
 			require.NoError(t, err)
 			require.Equal(t, tt.expected, got)
+		})
+	}
+}
+
+func TestGithubUserRoleMappingCombinations(t *testing.T) {
+	modulestest.SetTestModules(t, modulestest.Modules{
+		TestBuildType: modules.BuildEnterprise,
+		TestFeatures: modules.Features{
+			Entitlements: map[entitlements.EntitlementKind]modules.EntitlementInfo{
+				entitlements.Identity: {Enabled: true},
+			},
+		},
+	})
+
+	ctx := context.Background()
+	tt := setupGithubContext(ctx, t)
+
+	accessRole, err := types.NewRole("access", types.RoleSpecV6{})
+	require.NoError(t, err)
+
+	_, err = tt.a.CreateRole(ctx, accessRole)
+	require.NoError(t, err)
+
+	connector, err := types.NewGithubConnector("github", types.GithubConnectorSpecV3{
+		TeamsToRoles: []types.TeamRolesMapping{{
+			Organization: "org1",
+			Team:         "teamx",
+			Roles:        []string{"access"},
+		}},
+	})
+	require.NoError(t, err)
+
+	tests := []struct {
+		testName  string
+		claims    *types.GithubClaims
+		setup     func(t *testing.T, username string)
+		assertion func(t *testing.T, userState services.UserState, err error)
+	}{
+		{
+			testName: "SSO role mapping and user role mapping",
+			claims: &types.GithubClaims{
+				Username:            "testuser1",
+				OrganizationToTeams: map[string][]string{"org1": {"teamx"}},
+				Teams:               []string{"teamx"},
+			},
+			setup: func(t *testing.T, username string) {
+				acl, err := accesslist.NewAccessList(
+					header.Metadata{Name: "test-acl-user1"},
+					accesslist.Spec{
+						Title:              "title",
+						Owners:             []accesslist.Owner{{Name: "owner"}},
+						Audit:              accesslist.Audit{NextAuditDate: time.Now().Add(24 * time.Hour)},
+						MembershipRequires: accesslist.Requires{},
+						OwnershipRequires:  accesslist.Requires{},
+						Grants:             accesslist.Grants{Roles: []string{"access"}},
+					},
+				)
+				require.NoError(t, err)
+
+				member, err := accesslist.NewAccessListMember(
+					header.Metadata{Name: username},
+					accesslist.AccessListMemberSpec{
+						AccessList: acl.GetName(),
+						Name:       username,
+						Joined:     time.Now(),
+						Expires:    time.Now().Add(24 * time.Hour),
+						Reason:     "test",
+						AddedBy:    "admin",
+					},
+				)
+				require.NoError(t, err)
+
+				_, _, err = tt.a.UpsertAccessListWithMembers(ctx, acl, []*accesslist.AccessListMember{member})
+				require.NoError(t, err)
+			},
+			assertion: func(t *testing.T, userState services.UserState, err error) {
+				require.NoError(t, err)
+				require.Contains(t, userState.GetRoles(), "access")
+			},
+		},
+		{
+			testName: "SSO role mapping and no user role mapping",
+			claims: &types.GithubClaims{
+				Username:            "testuser2",
+				OrganizationToTeams: map[string][]string{"org1": {"teamx"}},
+				Teams:               []string{"teamx"},
+			},
+			assertion: func(t *testing.T, userState services.UserState, err error) {
+				require.NoError(t, err)
+				require.Contains(t, userState.GetRoles(), "access")
+			},
+		},
+		{
+			testName: "no SSO role mapping and user role mapping",
+			claims: &types.GithubClaims{
+				Username:            "testuser3",
+				OrganizationToTeams: map[string][]string{"org1": {"other-team"}},
+				Teams:               []string{"other-team"},
+			},
+			setup: func(t *testing.T, username string) {
+				acl, err := accesslist.NewAccessList(
+					header.Metadata{Name: "test-acl-user3"},
+					accesslist.Spec{
+						Title:  "title",
+						Owners: []accesslist.Owner{{Name: "owner"}},
+						Audit: accesslist.Audit{
+							NextAuditDate: time.Now().Add(365 * 24 * time.Hour),
+						},
+						MembershipRequires: accesslist.Requires{},
+						OwnershipRequires:  accesslist.Requires{},
+						Grants:             accesslist.Grants{Roles: []string{"access"}}},
+				)
+				require.NoError(t, err)
+				member, err := accesslist.NewAccessListMember(
+					header.Metadata{Name: username},
+					accesslist.AccessListMemberSpec{
+						AccessList: acl.GetName(),
+						Name:       username,
+						Joined:     time.Now(),
+						Expires:    time.Now().Add(24 * time.Hour),
+						Reason:     "test",
+						AddedBy:    "admin",
+					},
+				)
+				require.NoError(t, err)
+
+				_, _, err = tt.a.UpsertAccessListWithMembers(ctx, acl, []*accesslist.AccessListMember{member})
+				require.NoError(t, err)
+			},
+			assertion: func(t *testing.T, userState services.UserState, err error) {
+				require.NoError(t, err)
+				require.Contains(t, userState.GetRoles(), "access")
+			},
+		},
+		{
+			testName: "no SSO role mapping and no user role mapping",
+			claims: &types.GithubClaims{
+				Username:            "testuser4",
+				OrganizationToTeams: map[string][]string{"org1": {"other-team"}},
+				Teams:               []string{"other-team"},
+			},
+			assertion: func(t *testing.T, userState services.UserState, err error) {
+				require.NoError(t, err)
+				require.Empty(t, userState.GetRoles())
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.testName, func(t *testing.T) {
+			diagCtx := &auth.SSODiagContext{}
+
+			params, err := tt.a.CalculateGithubUser(ctx, diagCtx, connector, test.claims, &types.GithubAuthRequest{})
+			require.NoError(t, err)
+
+			user, err := tt.a.CreateGithubUser(ctx, params, false)
+			require.NoError(t, err)
+
+			if test.setup != nil {
+				test.setup(t, user.GetName())
+			}
+
+			require.NoError(t, tt.a.CallLoginHooks(ctx, user))
+
+			userState, err := tt.a.GetUserOrLoginState(ctx, user.GetName())
+			require.NoError(t, err)
+			test.assertion(t, userState, err)
 		})
 	}
 }
