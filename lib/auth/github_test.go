@@ -788,3 +788,65 @@ func TestGithubUserRoleMappingCombinations(t *testing.T) {
 		})
 	}
 }
+
+func TestGithubUserNoRoles(t *testing.T) {
+	modulestest.SetTestModules(t, modulestest.Modules{
+		TestBuildType: modules.BuildEnterprise,
+		TestFeatures: modules.Features{
+			Entitlements: map[entitlements.EntitlementKind]modules.EntitlementInfo{
+				entitlements.Identity: {Enabled: true},
+			},
+		},
+	})
+
+	srv := newTestTLSServer(t)
+	ctx := context.Background()
+
+	connector, err := types.NewGithubConnector("github", types.GithubConnectorSpecV3{
+		ClientID:     "test-client-id",
+		ClientSecret: "test-client-secret",
+		RedirectURL:  "https://example.com/v1/webapi/github/callback",
+		Display:      "Sign in with GitHub",
+		TeamsToRoles: []types.TeamRolesMapping{
+			{
+				Organization: "org1",
+				Team:         "teamx",
+				Roles:        []string{"access"},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	_, err = auth.UpsertGithubConnector(ctx, srv.Auth(), connector)
+	require.NoError(t, err)
+
+	srv.Auth().GithubUserAndTeamsOverride = func() (*auth.GithubUserResponse, []auth.GithubTeamResponse, error) {
+		return &auth.GithubUserResponse{
+				Login: "testuser1",
+			}, []auth.GithubTeamResponse{{
+				Name: "other-team",
+				Slug: "other-team",
+				Org:  auth.GithubOrgResponse{Login: "org1"},
+			}}, nil
+	}
+
+	_, err = authtest.CreateRole(ctx, srv.Auth(), "access", types.RoleSpecV6{})
+	require.NoError(t, err)
+
+	proxyClient, err := srv.NewClient(authtest.TestBuiltin(types.RoleProxy))
+	require.NoError(t, err)
+
+	req, err := proxyClient.CreateGithubAuthRequest(ctx, types.GithubAuthRequest{
+		ConnectorID: connector.GetName(),
+		Type:        constants.Github,
+		CertTTL:     defaults.MinCertDuration,
+	})
+	require.NoError(t, err)
+
+	resp, err := proxyClient.ValidateGithubAuthCallback(ctx, url.Values{
+		"code":  []string{"test-code"},
+		"state": []string{req.StateToken},
+	})
+	require.Nil(t, resp)
+	require.ErrorIs(t, err, auth.ErrGithubNoRoles)
+}
